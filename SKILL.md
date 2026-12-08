@@ -1,7 +1,13 @@
 ---
 name: antigravity-wrapped
-description: Use when someone says "antigravity wrapped", "/antigravity-wrapped", "agy wrapped", "my year with Antigravity", or asks for a Spotify Wrapped style recap of their Antigravity or agy CLI usage. Reads local Antigravity Desktop, agy CLI, and Antigravity IDE transcripts and SQLite metadata on this computer, then builds a self-contained Wrapped story page with music, a guess-the-number quiz, an Antigravity personality, surface breakdown, and a shareable 1080x1920 summary card. Nothing is uploaded.
-argument-hint: [--year 2026] [--name Alex] [--source all|app|cli|ide]
+description: >-
+  Use when someone says "antigravity wrapped", "/antigravity-wrapped",
+  "agy wrapped", "my year with Antigravity", or asks for a Spotify Wrapped
+  style recap of their Antigravity or agy CLI usage. Reads local Antigravity
+  Desktop, agy CLI, and Antigravity IDE transcripts and SQLite metadata on this
+  computer, then builds a self-contained Wrapped story page with music, a
+  guess-the-number quiz, an Antigravity personality, surface breakdown, and a
+  shareable 1080x1920 summary card. Nothing is uploaded.
 ---
 
 # Antigravity Wrapped
