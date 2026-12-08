@@ -1,18 +1,24 @@
-// Claude Wrapped: helpers shared by the Claude Code scanner and the claude.ai chat export reader.
+// Antigravity Wrapped: shared constants, surface definitions, and text scoring helpers.
 
 export const GAP_CAP_MS = 10 * 60 * 1000; // idle gaps longer than this do not count as active time
 
-// Use-case "genres", scored from the first prompts of each session or chat.
+export const SURFACES = {
+  app: { key: 'app', dir: 'antigravity', name: 'Antigravity App', short: 'Desktop App' },
+  cli: { key: 'cli', dir: 'antigravity-cli', name: 'Antigravity CLI (agy)', short: 'agy CLI' },
+  ide: { key: 'ide', dir: 'antigravity-ide', name: 'Antigravity IDE', short: 'IDE' },
+};
+
+// Use-case "genres", scored from the first prompts of each session.
 export const CATEGORIES = [
-  ['Building apps & sites', /\b(build|app|website|site|landing page|component|frontend|front-end|react|next\.?js|ui|page|feature|implement|dashboard|game|prototype|mvp|extension)\b/g],
+  ['Building apps & sites', /\b(build|app|website|site|landing page|component|frontend|front-end|react|next\.?js|ui|page|feature|implement|dashboard|game|prototype|mvp|extension|plugin|widget)\b/g],
   ['Fixing bugs', /\b(bug|bugs|error|errors|fix|fixing|broken|crash|crashing|failing|fails|doesn'?t work|not working|issue|traceback|exception|stack trace|debug)\b/g],
-  ['Automation & agents', /\b(automate|automation|workflow|n8n|zapier|make\.com|agent|agents|cron|schedule|scheduled|webhook|integration|mcp|pipeline|bot|scrape|scraper)\b/g],
-  ['Writing & content', /\b(write|writing|rewrite|script|post|linkedin|email|copy|blog|article|caption|newsletter|youtube|outline|tweet|thread|hook|title|description|proposal)\b/g],
-  ['Data & analysis', /\b(data|analy[sz]e|analysis|csv|spreadsheet|sheet|excel|chart|report|metrics|sql|database|numbers|stats|dashboard|forecast)\b/g],
-  ['Research & learning', /\b(research|explain|what is|how does|how do|learn|compare|summari[sz]e|understand|teach|why does|find out)\b/g],
-  ['Design & media', /\b(design|logo|thumbnail|image|images|video|animation|animate|color|font|style|brand|branding|figma|render|edit|photo|music)\b/g],
-  ['DevOps & setup', /\b(deploy|deployment|install|setup|set up|config|configure|server|docker|git|github|vercel|netlify|env|ssh|vps|aws|domain|dns|ci)\b/g],
-  ['Refactoring & cleanup', /\b(refactor|clean ?up|organi[sz]e|rename|simplify|restructure|reorgani[sz]e|migrate|migration|tidy)\b/g],
+  ['Automation & agents', /\b(automate|automation|workflow|n8n|zapier|make\.com|agent|agents|cron|schedule|scheduled|webhook|integration|mcp|pipeline|bot|scrape|scraper|skill|subagent)\b/g],
+  ['Writing & content', /\b(write|writing|rewrite|script|post|linkedin|email|copy|blog|article|caption|newsletter|youtube|outline|tweet|thread|hook|title|description|proposal|docs|readme)\b/g],
+  ['Data & analysis', /\b(data|analy[sz]e|analysis|csv|spreadsheet|sheet|excel|chart|report|metrics|sql|sqlite|database|numbers|stats|forecast)\b/g],
+  ['Research & learning', /\b(research|explain|what is|how does|how do|learn|compare|summari[sz]e|understand|teach|why does|find out|possible|difference)\b/g],
+  ['Design & media', /\b(design|logo|thumbnail|image|images|video|animation|animate|color|font|style|brand|branding|figma|render|edit|photo|music|wallpaper|theme)\b/g],
+  ['DevOps & setup', /\b(deploy|deployment|install|setup|set up|config|configure|server|docker|git|github|fork|vercel|netlify|env|ssh|vps|aws|domain|dns|ci|linux|wayland|niri)\b/g],
+  ['Refactoring & cleanup', /\b(refactor|clean ?up|organi[sz]e|rename|simplify|restructure|reorgani[sz]e|migrate|migration|tidy|adapt)\b/g],
   ['Testing & review', /\b(test|tests|testing|review|audit|verify|check|qa|lint|coverage)\b/g],
 ];
 
@@ -20,7 +26,10 @@ export function categorize(text) {
   if (!text) return 'Everything else';
   const t = text.toLowerCase();
   let cat = null, best = 0;
-  for (const [name, re] of CATEGORIES) { const m = t.match(re); if (m && m.length > best) { best = m.length; cat = name; } }
+  for (const [name, re] of CATEGORIES) {
+    const m = t.match(re);
+    if (m && m.length > best) { best = m.length; cat = name; }
+  }
   return cat || 'Everything else';
 }
 
@@ -43,21 +52,21 @@ export function newAgg() {
     files: 0, bytes: 0, subagentFiles: 0,
     models: {},               // model -> { msgs, input, output, cacheRead, cacheWrite }
     tools: {}, skills: {}, slash: {}, mcp: {}, agentTypes: {}, langs: {},
+    surfaces: {},             // surface -> { sessions, prompts, msgs, activeMs, tokens }
     hours: new Array(24).fill(0), weekdays: new Array(7).fill(0),
     days: {},                 // YYYY-MM-DD -> { prompts, msgs, minutes, tokens, sessions }
     sessions: [],
     prompts: 0, promptWords: 0, slashPrompts: 0,
     please: 0, thanks: 0, sorry: 0, swears: 0, pushback: 0, allCaps: 0, questions: 0, wow: 0,
-    interrupts: 0, absolutelyRight: 0, greatQuestion: 0, claudeWords: 0, assistantTurns: 0,
+    errors: 0, interrupts: 0, absolutelyRight: 0, greatQuestion: 0, agentWords: 0, assistantTurns: 0,
     gitCommits: 0, gitPushes: 0, webSearches: 0, webFetches: 0, subagentsSpawned: 0, todoUpdates: 0,
     linesWritten: 0, filesTouched: 0,
-    entrypoints: {}, versions: {},
+    entrypoints: {},
     firstPrompt: null, longestPrompt: null,
   };
 }
 
-// Counts one human prompt into the aggregate: words, the receipts, questions, and ALL CAPS.
-// Returns the prompt's word count.
+// Counts one human prompt into the aggregate: words, receipts, questions, and ALL CAPS.
 export function scorePrompt(A, prompt) {
   const words = wordCount(prompt);
   A.promptWords += words;
@@ -74,9 +83,9 @@ export function scorePrompt(A, prompt) {
   return words;
 }
 
-// Counts one Claude reply's text: words and the catchphrases.
+// Counts one assistant reply's text: words and catchphrases.
 export function scoreReply(A, text) {
-  A.claudeWords += wordCount(text);
+  A.agentWords += wordCount(text);
   if (/absolutely right/i.test(text)) A.absolutelyRight++;
   if (/great question/i.test(text)) A.greatQuestion++;
 }
